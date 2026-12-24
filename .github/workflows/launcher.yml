@@ -68,7 +68,7 @@ jobs:
               app/src-tauri/target/release/bundle/nsis/*.exe
               app/src-tauri/target/release/bundle/nsis/*.exe.sig
               app/src-tauri/target/release/forever-launcher.exe
-          - os: macos-latest
+          - os: macos-15-intel
             # app: the .app.tar.gz the updater installs, beside the dmg players download
             bundles: app,dmg
             target: universal-apple-darwin
