@@ -2,7 +2,7 @@
 
 The website (`web/internal/adminapi`) exposes a small JSON API that the launcher uses for server administration:
 status, start/stop/restart, account creation, the worldserver console, server settings and the bots' chat model.
-Everything is under `/api/admin/`.
+Administration routes are under `/api/admin/`. Player account routes are under `/api/account/`.
 Answers carry machine codes (`"error": "forbidden"`), never prose; the launcher translates them.
 
 ## Authentication
@@ -49,6 +49,16 @@ administrator check.
 
 `battleTag` is `auth.battlenet_accounts.battle_tag`, `""` when the account has none (made before sign-up asked for a
 name). The launcher then names the account after its e-mail.
+
+## Shop balance
+
+`GET /api/account/wallet?gameAccount=42%232` uses the same player authentication as `/api/account/me`.
+`gameAccount` is the game account name from the launcher login, such as `42#2`. The API only looks up game accounts
+owned by the token's Battle.net account. An empty name selects its first game account by ID.
+
+The response contains `{"balance": 125}`. It reads `auth.account_shop_points.Points` and returns `0` for an owned
+game account without a points row. An unowned or missing game account receives `404` with
+`{"error":"game_account_not_found"}`. Wallet responses use `Cache-Control: no-store`.
 
 ## Endpoints
 

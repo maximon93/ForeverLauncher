@@ -60,6 +60,30 @@ func (a *API) AccountMe(r *http.Request) (int, any, error) {
 	return http.StatusOK, pyjson.Obj("battleTag", tag), nil
 }
 
+// AccountWallet returns the existing shop points of an owned game account. When the launcher does not know the
+// name yet, it can omit it to use the first game account. A new game account may not have a shop points row yet.
+func (a *API) AccountWallet(r *http.Request) (int, any, error) {
+	id, _, err := a.AuthenticatePlayer(r)
+	if err != nil {
+		return 0, nil, err
+	}
+	gameAccount := r.URL.Query().Get("gameAccount")
+	var balance uint32
+	err = a.DB.QueryRowContext(r.Context(), `
+		SELECT COALESCE(p.Points, 0)
+		FROM auth.account AS a
+		LEFT JOIN auth.account_shop_points AS p ON p.AccountID = a.id
+		WHERE a.battlenet_account = ? AND (? = '' OR a.username = ?)
+		ORDER BY a.id LIMIT 1`, id, gameAccount, gameAccount).Scan(&balance)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil, fail(http.StatusNotFound, "game_account_not_found")
+	}
+	if err != nil {
+		return 0, nil, databaseDown("shop balance", err)
+	}
+	return http.StatusOK, pyjson.Obj("balance", int64(balance)), nil
+}
+
 // programmingError is the MySQL errors pymysql raised as ProgrammingError (pymysql.err.error_map): a query the server
 // does not understand, such as one naming a table it does not have.
 func programmingError(err error) bool {

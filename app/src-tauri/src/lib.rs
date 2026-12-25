@@ -710,6 +710,25 @@ fn website(state: &State<'_, AppState>) -> String {
 }
 
 #[tauri::command]
+async fn shop_balance(state: State<'_, AppState>) -> Option<u32> {
+    let session = Session::load()?;
+    let (site, selected) = {
+        let settings = state.settings.lock().unwrap();
+        (settings.server.website.clone(), settings.game_account.clone())
+    };
+    let game_account = if session.game_accounts.is_empty() {
+        String::new()
+    } else {
+        api::choose_account(&session.game_accounts, &selected)
+    };
+    let balance = api::shop_balance(&site, &session.token, &game_account).await?;
+    // A response can arrive after the player signs out or switches accounts.
+    let same_session = Session::load().is_some_and(|current| current.token == session.token);
+    let settings = state.settings.lock().unwrap();
+    (same_session && settings.game_account == selected && settings.server.website == site).then_some(balance)
+}
+
+#[tauri::command]
 async fn addons_cf_status(state: State<'_, AppState>) -> Result<bool, String> {
     Ok(addons::curseforge_enabled(&website(&state)).await)
 }
@@ -972,7 +991,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_state, save_settings, set_language, detect_locale, games, set_game, set_realm, install_info, install_realm, install_stop, find_game, open_battle_net, show_login, show_test_login, test_login_refresh, login, logout, quit, server_status, news, patch_notes, set_game_account, checks, repair, play,
-            addons_installed, addons_catalog, addon_install, addon_remove,
+            addons_installed, addons_catalog, addon_install, addon_remove, shop_balance,
             addons_cf_status, addons_cf_search, addons_cf_featured, addons_cf_mod,
             bots::bots_hardware, bots::bots_catalog, bots::bots_status, bots::bots_enable, bots::bots_disable,
             bots::bots_remove, bots::bots_resume, admin_refresh, admin::admin_me, admin::admin_status,

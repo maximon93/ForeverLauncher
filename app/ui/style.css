@@ -824,6 +824,9 @@ body { background: var(--slate); }
 .account-head strong { font-size: 15px; font-weight: 600; color: #9fd0ff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-head .tag { font-weight: 400; color: #e6e7ea; }
 .account-head small { font-size: 12px; color: var(--muted); }
+#account-shop-balance, .shop-balance-badge { color: var(--gold); font-variant-numeric: tabular-nums; }
+.shop-balance-badge { white-space: nowrap; font-size: 12px; font-weight: 600; }
+@media (max-width: 900px) { .shop-balance-badge { display: none; } }
 .bar-menu .dropdown-item { display: flex; align-items: center; gap: 12px; padding: 9px 12px; }
 .bar-menu .dropdown-item svg { flex: none; color: #c3c7d1; }
 .bar-menu .dropdown-item .out { margin-left: auto; color: var(--muted); }

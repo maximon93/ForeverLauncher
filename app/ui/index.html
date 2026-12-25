@@ -57,6 +57,7 @@
       <!-- the account menu, as Battle.net's; opened and closed with the other dropdowns (app.js) -->
       <div class="dropdown bar-menu account" id="account" hidden>
         <button class="dropdown-button" type="button" aria-haspopup="menu" aria-expanded="false">
+          <span class="shop-balance-badge" id="shop-balance-badge" hidden></span>
           <span class="avatar" id="avatar">?</span>
         </button>
         <div class="dropdown-menu" role="menu" hidden>
@@ -64,6 +65,7 @@
             <div>
               <strong><span id="account-name"></span> <span class="tag" id="account-tag"></span></strong>
               <small id="account-server"></small>
+              <small id="account-shop-balance" hidden></small>
             </div>
             <button class="icon-btn" type="button" role="menuitem" id="copy-tag" data-i18n-title="copyTag" title="Copy BattleTag"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 9h11v12H9zM5 15H4V3h11v2"/></svg></button>
           </div>

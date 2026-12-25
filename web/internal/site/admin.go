@@ -26,6 +26,10 @@ func (s *Site) adminRoutes() []route {
 		a(http.MethodPost, "/api/admin/accounts", func(r *http.Request) (int, any, error) { return api().CreateAccount(r) }),
 		a(http.MethodPost, "/api/admin/console", func(r *http.Request) (int, any, error) { return api().Console(r) }),
 		a(http.MethodGet, "/api/account/me", func(r *http.Request) (int, any, error) { return api().AccountMe(r) }),
+		{re: compile("/api/account/wallet"), method: http.MethodGet, handle: func(w http.ResponseWriter, r *http.Request, _ []string) {
+			w.Header().Set("Cache-Control", "no-store")
+			s.answer(w, r, api().AccountWallet)
+		}},
 		a(http.MethodGet, "/api/admin/accounts", func(r *http.Request) (int, any, error) {
 			return api().Search(r, query(r)["q"])
 		}),

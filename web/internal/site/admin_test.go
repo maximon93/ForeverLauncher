@@ -138,6 +138,41 @@ func TestAccountMeDatabaseDownIs503(t *testing.T) {
 		`{"error": "database_unavailable"}`)
 }
 
+func TestAccountWalletIsPrivateAndUsesTheSelectedGameAccount(t *testing.T) {
+	w := newWorld(t)
+	w.answers = func(query string, args []driver.Value) (fakesql.Answer, bool) {
+		if !strings.Contains(query, "auth.account_shop_points") {
+			return fakesql.Answer{}, false
+		}
+		if !strings.Contains(query, "a.battlenet_account = ? AND (? = '' OR a.username = ?)") {
+			t.Errorf("wallet lookup is not scoped to the owner and selected game account: %s", query)
+		}
+		switch {
+		case reflect.DeepEqual(args, []driver.Value{int64(7), "", ""}),
+			reflect.DeepEqual(args, []driver.Value{int64(7), "7#1", "7#1"}):
+			return rows(1, []driver.Value{int64(125)}), true
+		case reflect.DeepEqual(args, []driver.Value{int64(7), "7#2", "7#2"}):
+			return rows(1, []driver.Value{int64(0)}), true
+		case reflect.DeepEqual(args, []driver.Value{int64(7), "1#1", "1#1"}):
+			return rows(1), true
+		default:
+			t.Errorf("unexpected wallet arguments: %v", args)
+			return rows(1), true
+		}
+	}
+	const path = "/api/account/wallet"
+	expect(t, w.get(path, nil), http.StatusUnauthorized, `{"error": "unauthorized"}`)
+	expect(t, w.get(path, auth(expiredToken)), http.StatusUnauthorized, `{"error": "unauthorized"}`)
+	expect(t, w.get(path, auth(playerToken)), http.StatusOK, `{"balance": 125}`)
+	selected := w.get(path+"?gameAccount=7%231", auth(playerToken))
+	expect(t, selected, http.StatusOK, `{"balance": 125}`)
+	if cacheControl := selected.header.Get("Cache-Control"); cacheControl != "no-store" {
+		t.Errorf("wallet Cache-Control = %q, want no-store", cacheControl)
+	}
+	expect(t, w.get(path+"?gameAccount=7%232", auth(playerToken)), http.StatusOK, `{"balance": 0}`)
+	expect(t, w.get(path+"?gameAccount=1%231", auth(playerToken)), http.StatusNotFound, `{"error": "game_account_not_found"}`)
+}
+
 func TestTokenHashIsUppercaseSHA256OfTokenText(t *testing.T) {
 	w := newWorld(t)
 	w.get("/api/admin/me", auth(strings.Repeat("ab", 32)))

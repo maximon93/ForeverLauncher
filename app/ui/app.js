@@ -10,6 +10,8 @@ let state = null;      // snapshot from get_state
 let draft = null;      // settings being edited in the drawer
 let toastTimer = 0;
 let tab = 'play';      // play, patchnotes, addons, bots or server (the last two for server admins only)
+let shopBalance = null;
+let walletRequest = null;
 
 function toast(text) {
   const t = $('toast');
@@ -43,6 +45,8 @@ function setLanguage(setting) {
 }
 
 async function refresh() {
+  const previousEmail = state?.email;
+  const previousAccount = selectedGameAccount(state);
   state = await invoke('get_state');
   setLanguage(state.settings.language);
   // Battle.net shows the game's version under Play; the launcher's own version follows it
@@ -54,6 +58,8 @@ async function refresh() {
   if (!logged) invoke('show_login');   // logged out, or the session ended: the login window takes this one's place
   showViews();
   $('account').hidden = !logged;
+  if (state.email !== previousEmail || selectedGameAccount(state) !== previousAccount) resetShopBalance();
+  else renderShopBalance();
   renderPickers();
   if (logged) {
     // the full BattleTag (friends add each other by it); the e-mail stays in the tooltip
@@ -71,6 +77,39 @@ async function refresh() {
   renderServer();
   if (window.installs) window.installs.follow();
 }
+
+function renderShopBalance() {
+  const badge = $('shop-balance-badge');
+  const field = $('account-shop-balance');
+  const enabled = !!(state?.email && state.settings.server.website);
+  const formatted = enabled && shopBalance !== null
+    ? t('shopBalance', { coins: shopBalance.toLocaleString(lang) })
+    : '';
+  badge.hidden = !formatted;
+  badge.textContent = formatted;
+  field.hidden = !enabled;
+  field.textContent = enabled ? formatted || t('shopBalanceUnavailable') : '';
+}
+
+function resetShopBalance() {
+  walletRequest = null;
+  shopBalance = null;
+  renderShopBalance();
+  refreshShopBalance();
+}
+
+async function refreshShopBalance() {
+  if (!state?.email || !state.settings.server.website || walletRequest) return;
+  const request = invoke('shop_balance').catch(() => null);
+  walletRequest = request;
+  const balance = await request;
+  if (walletRequest !== request) return;
+  walletRequest = null;
+  shopBalance = Number.isInteger(balance) && balance >= 0 ? balance : null;
+  renderShopBalance();
+}
+
+window.addEventListener('focus', refreshShopBalance);
 
 // the Bots and Server tabs (and the bots card) are for server administrators: a game account at security 3, as the
 // bnetserver said at login. The website checks it again on every admin call.
@@ -193,6 +232,7 @@ for (const box of document.querySelectorAll('.bar-menu')) {
     box.querySelector('.dropdown-menu').hidden = false;
     box.classList.add('open');
     button.setAttribute('aria-expanded', 'true');
+    if (box.id === 'account') refreshShopBalance();
   });
 }
 const MENU = {
@@ -376,6 +416,12 @@ const accountLabel = (name, several) => {
   return several ? `${accountName()} · ${which}` : accountName();
 };
 
+function selectedGameAccount(snapshot) {
+  const accounts = snapshot?.gameAccounts || [];
+  const selected = snapshot?.settings.gameAccount;
+  return accounts.includes(selected) ? selected : accounts[0];
+}
+
 // the chosen game among those offered; a game no longer offered plays as the default one (games.rs)
 const currentGame = (games) =>
   (games.find((g) => g.id === state.settings.game) || games.find((g) => g.id === 'forever') || games[0] || {}).id;
@@ -476,7 +522,7 @@ function renderPickers() {
     }
   });
   const accounts = state.gameAccounts || [];
-  const chosen = accounts.includes(state.settings.gameAccount) ? state.settings.gameAccount : accounts[0];
+  const chosen = selectedGameAccount(state);
   const items = accounts.length
     ? accounts.map((a) => ({ value: a, label: accountLabel(a, accounts.length > 1), on: a === chosen }))
     : [{ value: '', label: t('noGameAccount'), on: true }];
@@ -485,6 +531,7 @@ function renderPickers() {
       await invoke('set_game_account', { account });
       state.settings.gameAccount = account;
       renderPickers();
+      resetShopBalance();
     } catch (e) {
       toast(String(e));
     }

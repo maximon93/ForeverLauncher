@@ -306,6 +306,36 @@ pub async fn battle_tag(website: &str, token: &str) -> Option<String> {
     parse_battle_tag(status, &res.text().await.ok()?)
 }
 
+#[derive(Deserialize)]
+struct ShopWallet {
+    balance: u32,
+}
+
+/// Reads the signed-in player's shop balance from the account website over HTTPS.
+pub async fn shop_balance(website: &str, token: &str, game_account: &str) -> Option<u32> {
+    let website = website.trim().trim_end_matches('/');
+    let url = reqwest::Url::parse(&format!("{website}/api/account/wallet")).ok()?;
+    if url.scheme() != "https" {
+        return None;
+    }
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(6))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .ok()?;
+    let response = client
+        .get(url)
+        .query(&[("gameAccount", game_account)])
+        .bearer_auth(token)
+        .send()
+        .await
+        .ok()?;
+    if response.status() != reqwest::StatusCode::OK {
+        return None;
+    }
+    Some(response.json::<ShopWallet>().await.ok()?.balance)
+}
+
 /// True when something accepts TCP connections on address:port.
 pub async fn port_open(address: &str, port: u16) -> bool {
     let Ok(addr) = resolve(address, port).await else { return false };
