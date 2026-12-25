@@ -1,0 +1,38 @@
+name: forever-web
+
+services:
+  web:
+    build: ./web
+    restart: unless-stopped
+
+    networks:
+      - forever
+
+    environment:
+      TZ: Europe/Kyiv
+      DB_HOST: mysql
+      DB_USER: ${DB_USER:-trinity}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+
+      SOAP_URL: http://worldserver:7878/
+      SOAP_USER: ${SOAP_USER:-FOREVERWEB}
+      SOAP_PASSWORD: ${SOAP_PASSWORD:?set SOAP_PASSWORD in .env}
+
+      SERVER_NAME: Forever
+      GAME_VERSION: 1.60.1.71542
+      PUBLIC_ADDRESS: 127.0.0.1
+
+      CA_CERT: /certs/ca/forever_root_ca.crt
+      SIGNUPS_PER_IP_PER_HOUR: 3
+
+    ports:
+      - "127.0.0.1:8088:8000"
+
+    volumes:
+      - /Users/maximon/projects/wow/forevercore/docker/certs/ca/forever_root_ca.crt:/certs/ca/forever_root_ca.crt:ro
+      - ./downloads:/downloads:ro
+
+networks:
+  forever:
+    external: true
+    name: forever
