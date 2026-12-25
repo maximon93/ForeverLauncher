@@ -710,8 +710,10 @@ fn website(state: &State<'_, AppState>) -> String {
 }
 
 #[tauri::command]
-async fn shop_balance(state: State<'_, AppState>) -> Option<u32> {
-    let session = Session::load()?;
+async fn shop_balance(state: State<'_, AppState>) -> Result<Option<u32>, String> {
+    let Some(session) = Session::load() else {
+        return Ok(None);
+    };
     let (site, selected) = {
         let settings = state.settings.lock().unwrap();
         (settings.server.website.clone(), settings.game_account.clone())
@@ -721,11 +723,13 @@ async fn shop_balance(state: State<'_, AppState>) -> Option<u32> {
     } else {
         api::choose_account(&session.game_accounts, &selected)
     };
-    let balance = api::shop_balance(&site, &session.token, &game_account).await?;
-    // A response can arrive after the player signs out or switches accounts.
+    let Some(balance) = api::shop_balance(&site, &session.token, &game_account).await else {
+        return Ok(None);
+    };
     let same_session = Session::load().is_some_and(|current| current.token == session.token);
     let settings = state.settings.lock().unwrap();
-    (same_session && settings.game_account == selected && settings.server.website == site).then_some(balance)
+    Ok((same_session && settings.game_account == selected && settings.server.website == site)
+        .then_some(balance))
 }
 
 #[tauri::command]
